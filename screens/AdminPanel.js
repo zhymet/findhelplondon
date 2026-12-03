@@ -4,7 +4,7 @@ import { ScrollView, View, Text, TextInput } from 'react-native';
 import Button from '../components/Button.js';
 import { availability, isStale, openBedTotal } from '../logic/matching.js';
 import { offerTypeLabel, skillSummary, labelFor, AVAILABILITY } from '../data/volunteering.js';
-import { ADMIN_ORGS, adminOrgLabel } from '../data/admins.js';
+import { adminOrgLabel } from '../data/admins.js';
 import { describeAvailability } from '../i18n/index.js';
 import style, { palette } from '../style.js';
 
@@ -20,31 +20,73 @@ const when = ts => new Date(ts).toLocaleString();
 // (English only for now.)
 export default (props) => {
     const { admin, listings, volunteers, offers, reports, auditLog } = props;
-    const [name, setName] = useState('');
-    const [org, setOrg] = useState();
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [signInError, setSignInError] = useState('');
+    const [signingIn, setSigningIn] = useState(false);
+    const [reportError, setReportError] = useState('');
+    const [updatingReportId, setUpdatingReportId] = useState();
+    const [signOutError, setSignOutError] = useState('');
 
     // ---- Sign in ----
     if (!admin) {
+        const submitSignIn = async () => {
+            setSigningIn(true);
+            setSignInError('');
+            try {
+                await props.signIn({ email: email.trim(), password });
+            } catch (error) {
+                console.error('Admin sign-in failed.', error);
+                setSignInError(error.message || 'Sign-in failed. Check your credentials and admin access.');
+            } finally {
+                setSigningIn(false);
+            }
+        };
+
         return (
             <ScrollView style={style.scrollView} contentContainerStyle={style.screen}>
                 <Text style={style.title}>Admin team sign-in</Text>
                 <Text style={style.small}>
-                    Prototype: in the real app each admin has their own login, added by another admin.
+                    Sign in with an admin account authorized in Supabase.
                 </Text>
-                <Text style={style.subtitle}>Your organization</Text>
-                {ADMIN_ORGS.map(o =>
-                    <Button key={o.value} text={o.label} selected={org === o.value}
-                        onPress={() => setOrg(o.value)} textStyle={{ fontSize: 17 }} />
-                )}
-                <Text style={style.subtitle}>Your name</Text>
-                <TextInput value={name} onChangeText={setName}
+                <Text style={style.subtitle}>Email</Text>
+                <TextInput value={email} onChangeText={setEmail} autoCapitalize="none"
+                    keyboardType="email-address" autoComplete="email"
                     style={{ borderWidth: 2, borderColor: palette.border, borderRadius: 12, padding: 10, fontSize: 18, color: palette.text, backgroundColor: palette.surface }} />
-                <Button primary text="Sign in" disabled={!org || !name.trim()}
-                    onPress={() => props.signIn({ name: name.trim(), org })} />
+                <Text style={style.subtitle}>Password</Text>
+                <TextInput value={password} onChangeText={setPassword} secureTextEntry
+                    autoComplete="password"
+                    style={{ borderWidth: 2, borderColor: palette.border, borderRadius: 12, padding: 10, fontSize: 18, color: palette.text, backgroundColor: palette.surface }} />
+                {signInError !== '' && <Text accessibilityRole="alert" style={style.notice}>{signInError}</Text>}
+                <Button primary text={signingIn ? 'Signing in…' : 'Sign in'}
+                    disabled={!email.trim() || !password || signingIn} onPress={submitSignIn} />
                 <Text style={style.link} onPress={props.home}>Home</Text>
             </ScrollView>
         );
     }
+
+    const updateReport = async (id, status) => {
+        setReportError('');
+        setUpdatingReportId(id);
+        try {
+            await props.setReport(id, status);
+        } catch (error) {
+            console.error('Failed to update information report.', error);
+            setReportError('Could not update the report. Please try again.');
+        } finally {
+            setUpdatingReportId(undefined);
+        }
+    };
+
+    const signOut = async () => {
+        setSignOutError('');
+        try {
+            await props.signOut();
+        } catch (error) {
+            console.error('Admin sign-out failed.', error);
+            setSignOutError('Could not sign out. Please try again.');
+        }
+    };
 
     const listingName = id => listings.find(l => l.id === id)?.name || id;
     const openReports = reports.filter(r => r.status === 'open');
@@ -61,7 +103,9 @@ export default (props) => {
     return (
         <ScrollView style={style.scrollView} contentContainerStyle={style.screen}>
             <Text style={style.title}>Admin</Text>
-            <Text style={style.small}>Signed in as {admin.name}, {adminOrgLabel(admin.org)}</Text>
+            <Text style={style.small}>Signed in as {admin.name}
+                {admin.org ? `, ${adminOrgLabel(admin.org)}` : ''}
+            </Text>
 
             <View style={style.card}>
                 <Text style={style.body}>Shelters sharing availability: {sharing.length} of {shelters.length}</Text>
@@ -75,7 +119,16 @@ export default (props) => {
                 </Text>
             </View>
 
-            {nothingWaiting && <Text style={style.small}>Nothing waiting for review.</Text>}
+            {props.reportsStatus === 'loading' && <Text style={style.small}>Loading reports…</Text>}
+            {props.reportsStatus === 'error' &&
+                <Text accessibilityRole="alert" style={style.notice}>
+                    Reports could not be loaded. {props.reportsError}
+                </Text>
+            }
+            {reportError !== '' && <Text accessibilityRole="alert" style={style.notice}>{reportError}</Text>}
+            {props.reportsStatus === 'ready' && nothingWaiting &&
+                <Text style={style.small}>Nothing waiting for review.</Text>
+            }
 
             {/* ---- Reports from the public ---- */}
             {openReports.length > 0 && <Text style={style.subtitle}>Reports of wrong info</Text>}
@@ -85,10 +138,19 @@ export default (props) => {
                     <Text style={style.body}>{REASON_LABELS[r.reason] || r.reason}</Text>
                     {r.note !== '' && <Text style={style.body}>"{r.note}"</Text>}
                     <Text style={style.small}>Reported {when(r.at)}</Text>
-                    <View style={style.buttonRow}>
-                        <Button primary text="Fixed" style={{ flex: 1 }} onPress={() => props.setReport(r.id, 'fixed')} />
-                        <Button text="Not a problem" style={{ flex: 1 }} onPress={() => props.setReport(r.id, 'dismissed')} />
-                    </View>
+                    {r.localOnly
+                        ? <Text style={style.notice}>
+                            Not synced to Supabase; this report is only available in this app session.
+                        </Text>
+                        : <View style={style.buttonRow}>
+                            <Button primary text="Fixed" style={{ flex: 1 }}
+                                disabled={updatingReportId === r.id}
+                                onPress={() => updateReport(r.id, 'fixed')} />
+                            <Button text="Not a problem" style={{ flex: 1 }}
+                                disabled={updatingReportId === r.id}
+                                onPress={() => updateReport(r.id, 'dismissed')} />
+                        </View>
+                    }
                 </View>
             )}
 
@@ -182,7 +244,8 @@ export default (props) => {
                 </Text>
             )}
 
-            <Button text="Sign out" onPress={props.signOut} />
+            {signOutError !== '' && <Text accessibilityRole="alert" style={style.notice}>{signOutError}</Text>}
+            <Button text="Sign out" onPress={signOut} />
             <Text style={style.link} onPress={props.home}>Home</Text>
         </ScrollView>
     );

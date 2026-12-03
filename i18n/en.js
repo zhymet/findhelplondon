@@ -203,6 +203,9 @@ export default {
     'report.other': 'Something else',
     'report.note': 'Tell us more (optional)',
     'report.send': 'Send report',
+    'report.sending': 'Sending...',
+    'report.error': 'The report could not be sent. Please try again.',
+    'report.savedLocally': 'Report saved in this app session, but not sent to the database. Please try again later.',
     'report.thanks': 'Thanks. The admin team will check it.',
     'report.anonymous': "Reports don't include your name or location.",
 };

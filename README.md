@@ -17,14 +17,16 @@ Scan the QR code with Expo Go on your phone.
 
 The app can read public listings from Supabase. Until the project is configured,
 or if the request fails, it clearly reports that it is showing the built-in
-sample listings. Volunteer, offer, report and admin data are still local; do not
-add client-side write access for those records before authentication and access
-policies are implemented.
+sample listings. Volunteer, offer and admin-action data are still local.
 
 1. Create a Supabase project and open its SQL Editor.
-2. Run [`supabase/schema.sql`](./supabase/schema.sql). The app reads from the
+2. Run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL Editor
+   for listings. Run [`supabase/reports.sql`](./supabase/reports.sql) there for
+   the report table and its policies. The app reads from the
    `public_listings` view; addresses marked hidden are masked by the view.
    The underlying table has RLS enabled and grants no direct client access.
+   This SQL also creates the reports table and its access policies: anyone can
+   submit a report, but only authenticated admins can read or update reports.
 3. If you do not already have a root `.env`, copy `.env.example` to `.env`.
    Add the Expo project URL and publishable key, then set `SUPABASE_URL` and
    `SUPABASE_SECRET_KEY` for the one-time seed command. Get the secret key from
@@ -47,9 +49,24 @@ policies are implemented.
    the seeder.
 
 The `public_listings` view is read-only for app users. Changes made in the
-prototype staff and admin screens are not written back to Supabase. The app
-does not seed the database at runtime because its publishable key is public and
-must not have permission to write listing rows.
+prototype staff and admin screens are not written back to Supabase. Public
+report submissions and admin report review are persisted in Supabase.
+
+### Admin report access
+
+The admin screen now uses Supabase email/password authentication. Create each
+admin user in Supabase Authentication, then set trusted `app_metadata` for that
+user from the Supabase dashboard, for example:
+
+```json
+{ "role": "admin", "name": "Admin name", "org": "city" }
+```
+
+Use `fanshawe`, `city`, or `police` for `org`. The `role` must be set in
+`app_metadata` (not user-editable `user_metadata`); report RLS policies check
+that trusted JWT claim. After changing app metadata, have the admin sign out and
+sign in again to refresh their token. Never expose the Supabase secret key in
+the app.
 
 ## Four kinds of users
 
@@ -111,9 +128,9 @@ screens/                   Home, NeedsFinder, Results, ShelterPortal,
 
 ## What's not done yet
 
-- **Supabase setup is required** for shared listings. Filters, hidden places and
-  language are saved on the phone. Volunteers, offers, reports, staff changes and
-  the audit log remain local and reset on restart.
+- **Supabase setup is required** for shared listings and report review. Filters,
+  hidden places and language are saved on the phone. Volunteers, offers, staff
+  changes and the audit log remain local and reset on restart.
 - **No real sign-in.** Staff, volunteers and admins pick who they are from a list.
 - **French text** still to be written.
 - **No 2SLGBTQIA+-specific shelter** is listed because none was found in London; the app

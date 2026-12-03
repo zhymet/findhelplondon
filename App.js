@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Text } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -32,8 +33,8 @@ SplashScreen.preventAutoHideAsync();
 // Saved on this phone only: the person's filters, hidden places and language.
 const STORAGE_KEY = 'safe-night-london/person';
 
-// All app state lives here for now. Public listings load from Supabase when
-// configured; staff and admin changes remain local until authentication exists.
+// Public listings and reports use Supabase. Staff workflows, volunteer data,
+// offers, and the admin audit log remain local prototype state.
 function App() {
 
     const [fontsLoaded, fontError] = useFonts({
@@ -85,10 +86,42 @@ function App() {
     const [volunteers, setVolunteers] = useState([]);
     const [offers, setOffers] = useState([]);
     const [reports, setReports] = useState([]);
+    const [localReports, setLocalReports] = useState([]);
+    const [reportsStatus, setReportsStatus] = useState('idle');
+    const [reportsError, setReportsError] = useState('');
     const [auditLog, setAuditLog] = useState([]);
-    const [admin, setAdmin] = useState(); // { name, org } once signed in
+    const [authUser, setAuthUser] = useState(null);
     const [nextID, setNextID] = useState(1);
     const [currentVolunteerId, setCurrentVolunteerId] = useState();
+
+    const admin = authUser?.app_metadata?.role === 'admin'
+        ? {
+            id: authUser.id,
+            name: authUser.app_metadata.name || authUser.email,
+            org: authUser.app_metadata.org,
+        }
+        : undefined;
+
+    useEffect(() => {
+        if (!supabase) return undefined;
+
+        let active = true;
+        supabase.auth.getSession().then(({ data, error }) => {
+            if (error) throw error;
+            if (active) setAuthUser(data.session?.user ?? null);
+        }).catch(error => {
+            console.error('Failed to restore Supabase auth session.', error);
+        });
+
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+            setAuthUser(session?.user ?? null);
+        });
+
+        return () => {
+            active = false;
+            subscription.unsubscribe();
+        };
+    }, []);
 
     useEffect(() => {
         if (!supabase) return undefined;
@@ -115,6 +148,48 @@ function App() {
 
         return () => { active = false; };
     }, []);
+
+    useEffect(() => {
+        if (screen !== 'admin' || !admin) {
+            if (!admin) {
+                setReports([]);
+                setReportsStatus('idle');
+                setReportsError('');
+            }
+            return undefined;
+        }
+
+        let active = true;
+        setReportsStatus('loading');
+        setReportsError('');
+        supabase.from('reports')
+            .select('id, listing_id, reason, note, status, created_at, closed_by')
+            .order('created_at', { ascending: false })
+            .then(({ data, error }) => {
+                if (error) throw error;
+                if (active) {
+                    setReports(data.map(report => ({
+                        id: report.id,
+                        listingId: report.listing_id,
+                        reason: report.reason,
+                        note: report.note,
+                        status: report.status,
+                        at: Date.parse(report.created_at),
+                        closedBy: report.closed_by,
+                    })));
+                    setReportsStatus('ready');
+                }
+            })
+            .catch(error => {
+                console.error('Failed to load information reports.', error);
+                if (active) {
+                    setReportsError(error.message);
+                    setReportsStatus('error');
+                }
+            });
+
+        return () => { active = false; };
+    }, [screen, admin?.id]);
 
     const newId = prefix => {
         setNextID(n => n + 1);
@@ -156,6 +231,47 @@ function App() {
         setSelectedListing(listing);
         setModalContentKey('details');
         setModalVisible(true);
+    };
+
+    const submitReport = async ({ reason, note }) => {
+        const report = {
+            id: newId('local-report'),
+            listingId: selectedListing.id,
+            reason,
+            note,
+            status: 'open',
+            at: Date.now(),
+            localOnly: true,
+        };
+
+        try {
+            if (!supabase) throw new Error('Supabase is not configured.');
+            const { error } = await supabase.from('reports').insert({
+                listing_id: selectedListing.id,
+                reason,
+                note,
+            });
+            if (error) throw error;
+            return { synced: true };
+        } catch (error) {
+            const reportsTableMissing = error?.code === 'PGRST205'
+                && error?.message?.includes('public.reports');
+            if (!reportsTableMissing) {
+                console.error('Report was not synced to Supabase; keeping it in local app state.', error);
+            }
+            setLocalReports(current => [report, ...current]);
+            return { synced: false };
+        }
+    };
+
+    const signInAdmin = async ({ email, password }) => {
+        if (!supabase) throw new Error('Supabase is not configured.');
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        if (data.user?.app_metadata?.role !== 'admin') {
+            await supabase.auth.signOut();
+            throw new Error('This account is not authorized to access the admin panel.');
+        }
     };
 
     // ---- Screens ----
@@ -226,12 +342,18 @@ function App() {
     } else if (screen === 'admin') {
         content = <AdminPanel
             admin={admin}
-            signIn={setAdmin}
-            signOut={() => setAdmin(undefined)}
+            signIn={signInAdmin}
+            signOut={async () => {
+                if (!supabase) return;
+                const { error } = await supabase.auth.signOut();
+                if (error) throw error;
+            }}
             listings={listings}
             volunteers={volunteers}
             offers={offers}
-            reports={reports}
+            reports={[...localReports, ...reports]}
+            reportsStatus={reportsStatus}
+            reportsError={reportsError}
             auditLog={auditLog}
             setClaim={(id, claimStatus) => {
                 updateListing(id, { claimStatus });
@@ -249,9 +371,23 @@ function App() {
                 logAdmin(`${changes.status} ${volunteerName(o?.volunteerId)}'s offer: ${offerTypeLabel(o?.type)}`);
             }}
             setReport={(id, status) => {
-                setReports(rs => rs.map(r => r.id === id ? { ...r, status, closedBy: admin?.name } : r));
-                const r = reports.find(x => x.id === id);
-                logAdmin(`marked a report about ${listingName(r?.listingId)} as ${status}`);
+                if (!supabase || !admin) throw new Error('Admin authentication is required.');
+                if (localReports.some(report => report.id === id)) {
+                    throw new Error('This report exists only in this app session and is not in Supabase.');
+                }
+                return supabase.from('reports')
+                    .update({ status, closed_by: admin.name })
+                    .eq('id', id)
+                    .select('id, status, closed_by')
+                    .single()
+                    .then(({ data, error }) => {
+                        if (error) throw error;
+                        setReports(rs => rs.map(r => r.id === data.id
+                            ? { ...r, status: data.status, closedBy: data.closed_by }
+                            : r));
+                        const report = reports.find(r => r.id === id);
+                        logAdmin(`marked a report about ${listingName(report?.listingId)} as ${status}`);
+                    });
             }}
             markChecked={id => {
                 updateListing(id, { lastChecked: new Date().toISOString().slice(0, 10) });
@@ -297,10 +433,7 @@ function App() {
                                 />,
                                 'report': <ReportProblem
                                     listing={selectedListing}
-                                    send={({ reason, note }) => setReports(rs => [
-                                        { id: newId('report'), listingId: selectedListing.id, reason, note, at: Date.now(), status: 'open' },
-                                        ...rs,
-                                    ])}
+                                    send={submitReport}
                                     close={closeModal}
                                 />,
                             }[modalContentKey]

@@ -14,11 +14,31 @@ export default (props) => {
     const [reason, setReason] = useState();
     const [note, setNote] = useState('');
     const [sent, setSent] = useState(false);
+    const [savedLocally, setSavedLocally] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState('');
+
+    const submit = async () => {
+        setSubmitting(true);
+        setError('');
+        try {
+            const result = await props.send({ reason, note: note.trim() });
+            setSavedLocally(result?.synced === false);
+            setSent(true);
+        } catch (submitError) {
+            console.error('Failed to submit information report.', submitError);
+            setError(t('report.error'));
+        } finally {
+            setSubmitting(false);
+        }
+    };
 
     if (sent) {
         return (
             <View style={style.prompt}>
-                <Text style={style.promptText}>{t('report.thanks')}</Text>
+                <Text style={style.promptText}>
+                    {savedLocally ? t('report.savedLocally') : t('report.thanks')}
+                </Text>
                 <Button text={t('common.close')} onPress={props.close} />
             </View>
         );
@@ -34,10 +54,12 @@ export default (props) => {
                 )}
                 <TextInput
                     style={{ borderWidth: 2, borderColor: palette.border, borderRadius: 12, padding: 10, fontSize: 17, minHeight: 70, marginVertical: 8, color: palette.text }}
-                    multiline value={note} onChangeText={setNote} placeholder={t('report.note')} />
+                    multiline value={note} onChangeText={setNote} maxLength={1000}
+                    placeholder={t('report.note')} />
                 <Text style={style.small}>{t('report.anonymous')}</Text>
-                <Button primary text={t('report.send')} disabled={!reason}
-                    onPress={() => { props.send({ reason, note: note.trim() }); setSent(true); }} />
+                {error !== '' && <Text accessibilityRole="alert" style={style.notice}>{error}</Text>}
+                <Button primary text={submitting ? t('report.sending') : t('report.send')}
+                    disabled={!reason || submitting} onPress={submit} />
                 <Button text={t('common.cancel')} onPress={props.close} />
             </ScrollView>
         </View>
