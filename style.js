@@ -34,6 +34,75 @@ export default StyleSheet.create({
     scrollView: {
         flex: 1,
     },
+    resultsScreen: {
+        flex: 1,
+    },
+    bottomNavigation: {
+        flexDirection: 'row',
+        borderTopWidth: 1,
+        borderTopColor: palette.border,
+        backgroundColor: palette.surface,
+        paddingHorizontal: 2,
+        paddingVertical: MARGIN / 2,
+    },
+    appHeader: {
+        backgroundColor: palette.surface,
+        borderBottomWidth: 1,
+        borderBottomColor: palette.border,
+        zIndex: 1,
+    },
+    appHeaderBar: {
+        minHeight: 56,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: MARGIN,
+    },
+    menuToggle: {
+        width: 44,
+        height: 44,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 8,
+    },
+    hamburger: {
+        width: 24,
+        gap: 5,
+    },
+    hamburgerLine: {
+        height: 3,
+        borderRadius: 2,
+        backgroundColor: palette.accent,
+    },
+    menuToggleText: {
+        fontSize: 32,
+        lineHeight: 36,
+        color: palette.accent,
+    },
+    appHeaderTitle: {
+        flex: 1,
+        fontSize: 18,
+        fontWeight: '700',
+        color: palette.text,
+        textAlign: 'center',
+        marginRight: 44,
+    },
+    menuList: {
+        paddingHorizontal: MARGIN,
+        paddingBottom: MARGIN,
+    },
+    menuItem: {
+        minHeight: 44,
+        justifyContent: 'center',
+        paddingHorizontal: MARGIN,
+        borderRadius: 8,
+    },
+    menuItemSelected: {
+        backgroundColor: palette.openBg,
+    },
+    menuItemText: {
+        fontSize: 17,
+        color: palette.text,
+    },
     screen: {
         flexGrow: 1,
         padding: MARGIN,

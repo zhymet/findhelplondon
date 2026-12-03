@@ -35,28 +35,36 @@ export default (props) => {
             {hiddenIds.length > 0 &&
                 <Text style={style.link} onPress={props.unhideAll}>{t('results.showHidden', { n: hiddenIds.length })}</Text>
             }
-        </View>
-    );
-
-    const footer = (
-        <View style={{ marginBottom: 30 }}>
             <Text style={style.small}>{t('results.nothingFits')}</Text>
-            <Button text={t('results.changeAnswers')} onPress={props.edit} />
-            <Button text={t('common.home')} onPress={props.home} />
         </View>
     );
 
     return (
-        <FlatList
-            style={style.scrollView}
-            contentContainerStyle={style.screen}
-            data={results}
-            keyExtractor={item => item.id}
-            renderItem={({ item }) =>
-                <ShelterCard listing={item} answers={answers} onPress={props.showDetails} />
-            }
-            ListHeaderComponent={header}
-            ListFooterComponent={footer}
-        />
+        <View style={style.resultsScreen}>
+            <FlatList
+                style={style.scrollView}
+                contentContainerStyle={style.screen}
+                data={results}
+                keyExtractor={item => item.id}
+                renderItem={({ item }) =>
+                    <ShelterCard listing={item} answers={answers} onPress={props.showDetails} />
+                }
+                ListHeaderComponent={header}
+            />
+            <View style={style.bottomNavigation}>
+                <Button
+                    text={t('results.changeAnswers')}
+                    onPress={props.edit}
+                    style={{ flex: 1, marginHorizontal: 2 }}
+                    textStyle={{ fontSize: 14 }}
+                />
+                <Button
+                    text={t('common.home')}
+                    onPress={props.home}
+                    style={{ flex: 1, marginHorizontal: 2 }}
+                    textStyle={{ fontSize: 14}}
+                />
+            </View>
+        </View>
     );
 }

@@ -6,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import Modal from './components/Modal.js';
+import Header from './components/Header.js';
 import ShelterDetails from './components/prompts/ShelterDetails.js';
 import ReportProblem from './components/prompts/ReportProblem.js';
 import Confirm from './components/prompts/Confirm.js';
@@ -237,6 +238,10 @@ function App() {
                 <SafeAreaView style={style.app}>
                     <StatusBar style="dark" />
 
+                    <Header
+                        screen={screen}
+                        onNavigate={target => target === 'finder' ? startQuestions() : setScreen(target)}
+                    />
                     {content}
 
                     <Modal visible={modalVisible} onRequestClose={closeModal}

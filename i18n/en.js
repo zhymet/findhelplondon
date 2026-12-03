@@ -6,6 +6,14 @@
 
 export default {
     'app.title': 'Safe Night London',
+    'menu.open': 'Open navigation menu',
+    'menu.close': 'Close navigation menu',
+    'menu.home': 'Home',
+    'menu.findHelp': 'Find help',
+    'menu.results': 'Browse places',
+    'menu.shelter': 'Shelter and service staff',
+    'menu.volunteer': 'Volunteer',
+    'menu.admin': 'Admin team',
 
     // ---- Home ----
     'home.tagline': 'Find a bed, food or help in London, Ontario.',
