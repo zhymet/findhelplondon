@@ -13,6 +13,44 @@ npx expo start
 
 Scan the QR code with Expo Go on your phone.
 
+## Supabase (shared public listings)
+
+The app can read public listings from Supabase. Until the project is configured,
+or if the request fails, it clearly reports that it is showing the built-in
+sample listings. Volunteer, offer, report and admin data are still local; do not
+add client-side write access for those records before authentication and access
+policies are implemented.
+
+1. Create a Supabase project and open its SQL Editor.
+2. Run [`supabase/schema.sql`](./supabase/schema.sql). The app reads from the
+   `public_listings` view; addresses marked hidden are masked by the view.
+   The underlying table has RLS enabled and grants no direct client access.
+3. If you do not already have a root `.env`, copy `.env.example` to `.env`.
+   Add the Expo project URL and publishable key, then set `SUPABASE_URL` and
+   `SUPABASE_SECRET_KEY` for the one-time seed command. Get the secret key from
+   Supabase project API settings; keep it only in this ignored local `.env` file
+   and never prefix it with `EXPO_PUBLIC_`.
+
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+   SUPABASE_URL=https://your-project-id.supabase.co
+   SUPABASE_SECRET_KEY=your-supabase-secret-key
+   ```
+
+4. Run `npm run db:seed-listings` once. It reads `data/listings.js` directly and
+   inserts the records into Supabase. Existing IDs are left unchanged if you run
+   it again.
+5. Start or restart Expo. Only the publishable key is bundled in the client;
+   the secret key is used by the local seed command and bypasses RLS. Keep that
+   key off the client and remove it from `.env` when you no longer need to run
+   the seeder.
+
+The `public_listings` view is read-only for app users. Changes made in the
+prototype staff and admin screens are not written back to Supabase. The app
+does not seed the database at runtime because its publishable key is public and
+must not have permission to write listing rows.
+
 ## Four kinds of users
 
 | Role | What they can do |
@@ -55,6 +93,8 @@ Staff, volunteer and admin screens are English only for now, and listing details
 ```
 App.js                     all state, saving to the phone, which screen is showing
 style.js                   colours and styles
+lib/                       Supabase client and public listing row mapping
+supabase/schema.sql        read-only public listings view and table permissions
 i18n/                      en.js (all text), fr.js (French, to do), translate.js, index.js
 data/listings.js           35 London places (checked Dec 2026)
 data/categories.js         the 13 kinds of help
@@ -71,9 +111,9 @@ screens/                   Home, NeedsFinder, Results, ShelterPortal,
 
 ## What's not done yet
 
-- **No server.** Filters, hidden places and language are saved on the phone. Listings,
-  volunteers, offers, reports and the audit log reset on restart and aren't shared
-  between phones. Next step: Firebase.
+- **Supabase setup is required** for shared listings. Filters, hidden places and
+  language are saved on the phone. Volunteers, offers, reports, staff changes and
+  the audit log remain local and reset on restart.
 - **No real sign-in.** Staff, volunteers and admins pick who they are from a list.
 - **French text** still to be written.
 - **No 2SLGBTQIA+-specific shelter** is listed because none was found in London; the app

@@ -107,6 +107,14 @@ export default StyleSheet.create({
         flexGrow: 1,
         padding: MARGIN,
     },
+    dataStatus: {
+        fontSize: 14,
+        lineHeight: 19,
+        color: palette.notice,
+        backgroundColor: palette.noticeBg,
+        paddingHorizontal: MARGIN,
+        paddingVertical: MARGIN / 2,
+    },
     header: {
         fontSize: 28,
         fontFamily: 'Bitcount',

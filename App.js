@@ -5,6 +5,8 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { isSupabaseConfigured, supabase } from './lib/supabase.js';
+import { mapSupabaseListings } from './lib/listings.js';
 import Modal from './components/Modal.js';
 import Header from './components/Header.js';
 import ShelterDetails from './components/prompts/ShelterDetails.js';
@@ -30,9 +32,8 @@ SplashScreen.preventAutoHideAsync();
 // Saved on this phone only: the person's filters, hidden places and language.
 const STORAGE_KEY = 'safe-night-london/person';
 
-// All app state lives here for now (same approach as the original project).
-// Shared data (listings, volunteers, offers, reports, audit log) would move to
-// a server such as Firebase so every phone sees the same thing.
+// All app state lives here for now. Public listings load from Supabase when
+// configured; staff and admin changes remain local until authentication exists.
 function App() {
 
     const [fontsLoaded, fontError] = useFonts({
@@ -76,8 +77,11 @@ function App() {
 
     const startQuestions = () => { setFinderKey(finderKey + 1); setScreen('finder'); };
 
-    // ---- Shared data (would live on a server) ----
+    // ---- Shared data ----
     const [listings, setListings] = useState(seedListings);
+    const [listingsStatus, setListingsStatus] = useState(
+        isSupabaseConfigured ? 'loading' : 'unconfigured',
+    );
     const [volunteers, setVolunteers] = useState([]);
     const [offers, setOffers] = useState([]);
     const [reports, setReports] = useState([]);
@@ -85,6 +89,32 @@ function App() {
     const [admin, setAdmin] = useState(); // { name, org } once signed in
     const [nextID, setNextID] = useState(1);
     const [currentVolunteerId, setCurrentVolunteerId] = useState();
+
+    useEffect(() => {
+        if (!supabase) return undefined;
+
+        let active = true;
+        const loadListings = async () => {
+            const { data, error } = await supabase
+                .from('public_listings')
+                .select('*')
+                .order('name');
+            if (error) throw error;
+
+            const remoteListings = mapSupabaseListings(data);
+            if (active) {
+                setListings(remoteListings);
+                setListingsStatus('ready');
+            }
+        };
+
+        loadListings().catch(error => {
+            console.error('Failed to load listings from Supabase.', error);
+            if (active) setListingsStatus('error');
+        });
+
+        return () => { active = false; };
+    }, []);
 
     const newId = prefix => {
         setNextID(n => n + 1);
@@ -242,6 +272,9 @@ function App() {
                         screen={screen}
                         onNavigate={target => target === 'finder' ? startQuestions() : setScreen(target)}
                     />
+                    {listingsStatus !== 'ready' &&
+                        <Text style={style.dataStatus}>{t(`listings.${listingsStatus}`)}</Text>
+                    }
                     {content}
 
                     <Modal visible={modalVisible} onRequestClose={closeModal}

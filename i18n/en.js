@@ -14,6 +14,9 @@ export default {
     'menu.shelter': 'Shelter and service staff',
     'menu.volunteer': 'Volunteer',
     'menu.admin': 'Admin team',
+    'listings.loading': 'Connecting to shared listings. Showing built-in sample listings until they load.',
+    'listings.unconfigured': 'Supabase is not configured. Showing built-in sample listings.',
+    'listings.error': 'Could not load shared listings. Showing built-in sample listings.',
 
     // ---- Home ----
     'home.tagline': 'Find a bed, food or help in London, Ontario.',
