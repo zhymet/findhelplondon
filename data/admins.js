@@ -14,4 +14,27 @@ export const ADMIN_ORGS = [
     { value: 'police', label: 'London Police Service' },
 ];
 
+// Choices on the "Request admin access" form. 'shelter' also asks which
+// shelter or service (a listing id), stored in admins.listing_id.
+export const WORKPLACES = [
+    ...ADMIN_ORGS,
+    { value: 'shelter', label: 'A shelter or service' },
+];
+
 export const adminOrgLabel = value => ADMIN_ORGS.find(o => o.value === value)?.label || value;
+
+// "City of London", or the shelter's name for shelter staff.
+export const workplaceLabel = (workplace, listingId, listingName = id => id) =>
+    workplace === 'shelter' ? listingName(listingId) : adminOrgLabel(workplace);
+
+export const STAFF_STATUS_LABELS = {
+    pending: 'Claim waiting for admin approval',
+    approved: 'Approved',
+    declined: 'Claim not approved',
+};
+
+export const ADMIN_STATUS_LABELS = {
+    pending: 'Waiting for approval',
+    approved: 'Approved',
+    declined: 'Not approved',
+};

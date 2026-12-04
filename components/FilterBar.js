@@ -2,22 +2,28 @@ import { View, Text, Pressable } from 'react-native';
 
 import Button from './Button.js';
 import { optionKey } from '../data/questions.js';
-import { useT } from '../i18n/index.js';
+import { useT, useLang, hasText } from '../i18n/index.js';
 import style from '../style.js';
 
 // "Your filters" header on the results screen: one chip per answer, each with
 // an ✕ to remove it, plus Edit (back to the questions) and Clear all.
 export default (props) => {
     const t = useT();
+    const { lang } = useLang();
     const { questions, answers } = props;
+    // Chips can have a shorter label than the answer button
+    const chipLabel = (q, v) => {
+        const short = `chip.${q.id}.${v}`;
+        return t(hasText(lang, short) ? short : optionKey(q, v));
+    };
 
     // One chip per answer; multi-answer questions get one chip per value.
     const chips = [];
     for (const q of questions) {
         const v = answers[q.id];
         if (v === undefined) continue;
-        if (q.multi) (v || []).forEach(one => chips.push({ id: q.id, value: one, label: t(optionKey(q, one)) }));
-        else chips.push({ id: q.id, value: v, label: t(optionKey(q, v)) });
+        if (q.multi) (v || []).forEach(one => chips.push({ id: q.id, value: one, label: chipLabel(q, one) }));
+        else chips.push({ id: q.id, value: v, label: chipLabel(q, v) });
     }
 
     return (

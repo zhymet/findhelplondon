@@ -52,6 +52,11 @@ export function skillSummary(volunteer) {
     return parts.join(', ');
 }
 
+// "Rides / transportation, Something else: bike repairs"
+export const offerSummary = volunteer => (volunteer?.canOffer || [])
+    .map(v => v === 'other' && volunteer.otherOffer ? `${offerTypeLabel(v)}: ${volunteer.otherOffer}` : offerTypeLabel(v))
+    .join(', ');
+
 // Offer lifecycle:
 //   pending  -> submitted by a volunteer, waiting for an admin
 //   approved -> visible to verified shelters and services
@@ -92,9 +97,11 @@ export const canSubmitOffer = (volunteer, type) => offerBlockedReason(volunteer,
 export function signUpProblems(form) {
     const problems = [];
     if (!form.name?.trim()) problems.push('Add your name.');
-    if (!form.contact?.trim()) problems.push('Add a phone number or email.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email?.trim() || '')) problems.push('Add a valid email address.');
+    if ((form.password || '').length < 8) problems.push('Choose a password of at least 8 characters.');
     if (!form.isAdult) problems.push('Volunteers must be 18 or older.');
     if (!form.canOffer?.length) problems.push('Pick at least one thing you can offer.');
+    if (form.canOffer?.includes('other') && !form.otherOffer?.trim()) problems.push('Say what else you can offer.');
     return problems;
 }
 

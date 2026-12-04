@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView, Text, View, Pressable } from 'react-native';
 
-import Button from '../components/Button.js';
+import Icon from '../components/Icon.js';
 import ProgressDots from '../components/ProgressDots.js';
 import QuestionStep from '../components/QuestionStep.js';
 import { visibleQuestions, tidyAnswers } from '../data/questions.js';
@@ -43,7 +43,19 @@ export default (props) => {
 
     return (
         <ScrollView style={style.scrollView} contentContainerStyle={style.screen}>
-            <ProgressDots total={questions.length} current={step} />
+            {/* Back · progress · Skip */}
+            <View style={style.finderBar}>
+                <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={t('finder.back')}
+                    hitSlop={8} style={style.finderLink}>
+                    <Icon name="chevron-back" size={20} />
+                    <Text style={style.finderLinkText}>{t('finder.back')}</Text>
+                </Pressable>
+                <ProgressDots total={questions.length} current={step} />
+                <Pressable onPress={() => next()} accessibilityRole="button" accessibilityLabel={t('finder.skip')}
+                    hitSlop={8} style={[style.finderLink, { justifyContent: 'flex-end' }]}>
+                    <Text style={style.finderLinkText}>{t('finder.skip')}</Text>
+                </Pressable>
+            </View>
 
             <QuestionStep
                 key={question.id}
@@ -51,11 +63,14 @@ export default (props) => {
                 value={answers[question.id]}
                 onChange={setAnswer}
                 onNext={next}
+                isLast={step >= questions.length - 1}
             />
 
-            <Button text={t('finder.skip')} onPress={() => next()} />
-            <Button text={t('finder.showAll')} onPress={() => done(answers)} />
-            <Text style={style.link} onPress={back}>{t('finder.back')}</Text>
+            <View style={style.reassure}>
+                <Icon name="lock-closed-outline" size={17} color="#5A4A00" />
+                <Text style={style.reassureText}>{t('finder.reassure')}</Text>
+            </View>
+            <Text style={[style.link, { marginTop: 6 }]} onPress={() => done(answers)}>{t('finder.showAll')}</Text>
         </ScrollView>
     );
 }

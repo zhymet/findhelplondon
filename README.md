@@ -13,6 +13,21 @@ npx expo start
 
 Scan the QR code with Expo Go on your phone.
 
+Run `npm install` again after updating: the icons come from
+`@expo/vector-icons`, which is now in package.json.
+
+## Look and feel
+
+Warm cream background, white cards, one green for anything you can press and
+for "open". Buttons keep a raised edge that flattens when pressed. Text uses
+the phone's own font and stays large and high-contrast. Icons are Ionicons
+(see `data/icons.js` to change them); the moon in a green square is the app's
+mark (`components/LogoMark.js`). Colours live in `style.js` (`palette`).
+
+The questions are worded like a person helping you, each with a short line
+saying why it's asked (`q.<id>.hint` in `i18n/en.js`), and filter chips can
+have shorter labels (`chip.<id>.<value>`).
+
 ## Supabase (shared public listings)
 
 The app can read public listings from Supabase. Until the project is configured,
@@ -52,30 +67,78 @@ The `public_listings` view is read-only for app users. Changes made in the
 prototype staff and admin screens are not written back to Supabase. Public
 report submissions and admin report review are persisted in Supabase.
 
-### Admin report access
+### Admin and volunteer accounts
 
-The admin screen now uses Supabase email/password authentication. Create each
-admin user in Supabase Authentication, then set trusted `app_metadata` for that
-user from the Supabase dashboard, for example:
+Admins, volunteers and shelter/service staff sign up in the app. Supabase emails them a confirmation
+link through your custom SMTP sender, and an existing admin approves them on
+the Admin screen.
 
-```json
-{ "role": "admin", "name": "Admin name", "org": "city" }
-```
+1. In the SQL Editor, run `supabase/accounts.sql` (after `schema.sql` and
+   `reports.sql`). It creates:
+   - `admins`: name, email, `workplace` (`fanshawe`, `city`, `police` or
+     `shelter`), `listing_id` (which shelter or service, for shelter staff)
+     and `status` (`pending` / `approved` / `declined`).
+   - `volunteers`: name, email, phone, area, 18+, `can_offer`, licence,
+     vehicle, police check (and whether an admin has seen it), availability,
+     `skills`, languages, experience, `status`, and `other`, which holds what
+     they typed in the "other" boxes, e.g. `{"offer": "Bike repairs",
+     "skills": "Sign language"}`.
+   - `staff`: shelter and service staff. Signing up is how a listing is
+     claimed: name, role, email, phone, `listing_id` and `status`. Approved
+     staff can only change their own listing (beds and the closed sign),
+     through `staff_set_capacity` and `staff_set_closure`.
+   - A trigger that copies the sign-up details into those tables as `pending`.
+   - `review_admin`, `review_volunteer`, `review_staff` and
+     `confirm_volunteer_check`, which
+     only approved admins can run. Nobody can approve their own request.
+   - Access rules: people can only read their own row; approved admins can
+     read everyone's. Reports now check the `admins` table too.
 
-Use `fanshawe`, `city`, or `police` for `org`. The `role` must be set in
-`app_metadata` (not user-editable `user_metadata`); report RLS policies check
-that trusted JWT claim. After changing app metadata, have the admin sign out and
-sign in again to refresh their token. Never expose the Supabase secret key in
-the app.
+   Anyone already set up as an admin with `adminaccount.sql` becomes an
+   approved admin automatically, so they can approve everyone else. The
+   script is safe to run again, and you need to run it again whenever it changes (for example, after the staff accounts were added).
+2. Keep **Authentication → Sign In / Providers → Email → Confirm email** on.
+   Nobody can sign in until they click the link.
+3. In **Authentication → Emails → Confirm signup**, replace the message body with
+   `supabase/email-templates/confirm-signup.html`. It sends a code
+   (`{{ .Token }}`) instead of a link, and people type the code in the app. That
+   confirms their email and signs them in. Supabase sets the code length (see
+   **Authentication → Providers → Email → Email OTP length**). The app accepts
+   6 to 10 digits.
+
+Flow: sign up → "Enter your code" → type the code from the email (signs
+you in) → "waiting for approval" → an admin presses Approve under **Admin access requests** or
+**Volunteers** → sign in again (or press "Check again").
+
+Before approving an admin, confirm with their workplace that they work there.
+Never put the Supabase secret key or the Gmail app password in the app.
+
+### Suggested places
+
+Anyone can tell the team about a place or service that isn't in the app, from
+the home screen or the bottom of the results ("Know a place...? Tell us").
+They don't need an account, and their name and contact details are optional.
+
+1. In the SQL Editor, run `supabase/suggestions.sql` (after `accounts.sql`).
+2. Suggestions appear on the Admin screen under **Suggested places**. Check
+   the details first, for example by calling them, then press **Add to the
+   app**. You can correct the name, type, kinds of help, address, phone and
+   hours before you add it, or press **Not adding**.
+3. A new listing goes live as "call ahead", unclaimed, with who it serves left
+   blank. Fill in more (age, gender, ID needed...) in the Table Editor, or let
+   the organization claim it.
+
+Anyone can send a suggestion, so expect the odd spam entry. Press Not adding to
+clear it.
 
 ## Four kinds of users
 
 | Role | What they can do |
 |---|---|
 | **Person seeking help** | Browse 13 kinds of help or answer short questions. Filters are saved on the phone and shown as chips with ✕ to remove or Edit. Call, get directions, hide places, report wrong info. No account. |
-| **Shelter / service staff** | Claim their listing, share beds (open/full, range, exact count, or split by bed type), mark themselves "a few left", choose how long an update stays current, put up a temporary closed sign, accept volunteer offers. |
-| **Volunteer** | Sign up (offers, licence, police check, background, skills), then offer rides, a place to stay, showers, food, clothing or other help. Offers go to shelters only. |
-| **Admin team** | Fanshawe College project team, City of London and London Police Service. Verify shelters, approve volunteers and offers, handle reports of wrong info. Every action goes in the audit log. |
+| **Shelter / service staff** | Claim their listing by making a staff account (confirmed with an emailed code, then verified by an admin), share beds (open/full, range, exact count, or split by bed type), mark themselves "a few left", choose how long an update stays current, put up a temporary closed sign, accept volunteer offers. |
+| **Volunteer** | Sign up with email and password (offers, licence, police check, background, skills, anything else), confirm by email, wait for approval, then offer rides, a place to stay, showers, food, clothing or other help. Offers go to shelters only. |
+| **Admin team** | Fanshawe College project team, City of London, London Police Service, and shelter or service staff. Request access in the app, confirm by email, get approved by another admin. Approve new admins, verify shelters, approve volunteers and offers, handle reports of wrong info. Every action goes in the audit log. |
 
 ## Questions (all skippable)
 
@@ -110,8 +173,11 @@ Staff, volunteer and admin screens are English only for now, and listing details
 ```
 App.js                     all state, saving to the phone, which screen is showing
 style.js                   colours and styles
-lib/                       Supabase client and public listing row mapping
+lib/                       Supabase client, listing row mapping, accounts.js (sign-up,
+                           sign-in, email confirmation, approvals)
 supabase/schema.sql        read-only public listings view and table permissions
+supabase/accounts.sql      admins, volunteers and staff tables, sign-up trigger, approvals
+supabase/suggestions.sql   suggested places and adding them as listings
 i18n/                      en.js (all text), fr.js (French, to do), translate.js, index.js
 data/listings.js           35 London places (checked Dec 2026)
 data/categories.js         the 13 kinds of help
@@ -119,19 +185,22 @@ data/questions.js          the questions and when each is shown
 data/volunteering.js       offer types, skills, volunteer rules
 data/admins.js             admin organizations
 logic/matching.js          who matches what, bed colours, bed types
-components/                Button, Modal, Badge, ShelterCard, FilterBar, QuestionStep,
-                           ProgressDots, CapacityEditor, MultiSelect, CategoryButton
-components/prompts/        ShelterDetails, ReportProblem, Confirm
+components/                Button, Icon, LogoMark, Section, Modal, Badge, ShelterCard, FilterBar, QuestionStep,
+                           ProgressDots, CapacityEditor, MultiSelect, CategoryButton,
+                           AccountForms (sign-in, check your email)
+components/prompts/        ShelterDetails, ReportProblem, SuggestPlace, Confirm
 screens/                   Home, NeedsFinder, Results, ShelterPortal,
                            VolunteerPortal, AdminPanel
 ```
 
 ## What's not done yet
 
-- **Supabase setup is required** for shared listings and report review. Filters,
-  hidden places and language are saved on the phone. Volunteers, offers, staff
+- **Supabase setup is required** for shared listings, reports and accounts. Filters,
+  hidden places and language are saved on the phone. Volunteer offers, shelter staff
   changes and the audit log remain local and reset on restart.
-- **No real sign-in.** Staff, volunteers and admins pick who they are from a list.
+- **Volunteer offers are not in the database yet**, so shelters only see offers made in
+  the same app session.
+- **No password reset** screen yet (Supabase can send reset emails when it's added).
 - **French text** still to be written.
 - **No 2SLGBTQIA+-specific shelter** is listed because none was found in London; the app
   supports them (`serves.queer: 'specific'`) as soon as one is added.

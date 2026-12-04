@@ -20,6 +20,9 @@ export function translate(lang, key, params = {}) {
     return text.replace(/\{(\w+)\}/g, (_, name) => params[name] ?? `{${name}}`);
 }
 
+// Is there text for this key (in this language or English)?
+export const hasText = (lang, key) => (STRINGS[lang] || en)[key] !== undefined || en[key] !== undefined;
+
 // Turns a { key, params, listKeys? } message from logic/matching.js into text.
 export function describe(lang, message) {
     if (!message) return '';

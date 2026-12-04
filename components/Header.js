@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import LogoMark from './LogoMark.js';
 import { useT } from '../i18n/index.js';
 import style, { palette } from '../style.js';
 
@@ -41,7 +42,10 @@ export default function Header({ screen, onNavigate }) {
                         </View>
                     }
                 </Pressable>
-                <Text style={style.appHeaderTitle}>{t('app.title')}</Text>
+                <View style={style.appHeaderBrand}>
+                    <LogoMark size={26} />
+                    <Text style={style.appHeaderTitle}>{t('app.title')}</Text>
+                </View>
             </View>
             {menuOpen && (
                 <View style={style.menuList}>

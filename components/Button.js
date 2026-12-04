@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+
+import Icon from './Icon.js';
 
 import style from '../style.js';
 
@@ -36,7 +38,13 @@ export default (props) => {
             accessibilityRole="button"
             accessibilityState={{ selected: !!props.selected, disabled: !!props.disabled }}
         >
-            <Text style={buttonTextStyle}>{props.text}</Text>
+            {props.icon
+                ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name={props.icon} size={20} color={buttonTextStyle.color} style={{ marginRight: 8 }} />
+                    <Text style={[buttonTextStyle, { flexShrink: 1 }]}>{props.text}</Text>
+                </View>
+                : <Text style={buttonTextStyle}>{props.text}</Text>
+            }
         </Pressable>
     );
 }

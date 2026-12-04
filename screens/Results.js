@@ -36,6 +36,7 @@ export default (props) => {
                 <Text style={style.link} onPress={props.unhideAll}>{t('results.showHidden', { n: hiddenIds.length })}</Text>
             }
             <Text style={style.small}>{t('results.nothingFits')}</Text>
+            <Text style={style.link} onPress={props.suggest}>{t('results.suggest')}</Text>
         </View>
     );
 
